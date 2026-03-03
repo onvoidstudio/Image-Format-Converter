@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Promo Tile Generator — Image Format Converter</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f3ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 24px 80px;
+      margin: 0;
+      gap: 40px;
+    }
+    h1 { color: #4f46e5; font-size: 22px; margin: 0 0 4px; }
+    p  { color: #6b7280; font-size: 14px; margin: 0 0 32px; }
+
+    .tile-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .tile-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7c3aed;
+      letter-spacing: 0.04em;
+    }
+    canvas {
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(99,102,241,0.25);
+      display: block;
+    }
+    .btn {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+      border: none;
+      padding: 10px 28px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(99,102,241,0.35);
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .note {
+      max-width: 520px;
+      background: #eef2ff;
+      border: 1.5px solid #c7d2fe;
+      border-radius: 10px;
+      padding: 14px 20px;
+      color: #3730a3;
+      font-size: 13px;
+      line-height: 1.65;
+      text-align: center;
+    }
+    code {
+      background: #ddd6fe;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <h1 style="text-align:center">🎨 Promo Tile Generator</h1>
+    <p style="text-align:center">Chrome Web Store 홍보 이미지를 생성합니다</p>
+  </div>
+
+  <!-- Small 440×280 -->
+  <div class="tile-section">
+    <div class="tile-label">Small Tile — 440 × 280 px</div>
+    <canvas id="small" width="440" height="280" style="width:440px;height:280px"></canvas>
+    <button class="btn" onclick="download('small', 'promo_small_440x280.png')">↓ 다운로드</button>
+  </div>
+
+  <!-- Large 920×680 -->
+  <div class="tile-section">
+    <div class="tile-label">Large Tile — 920 × 680 px (50% 미리보기)</div>
+    <canvas id="large" width="920" height="680" style="width:460px;height:340px"></canvas>
+    <button class="btn" onclick="download('large', 'promo_large_920x680.png')">↓ 다운로드</button>
+  </div>
+
+  <!-- Marquee 1400×560 -->
+  <div class="tile-section">
+    <div class="tile-label">Marquee Tile — 1400 × 560 px (50% 미리보기)</div>
+    <canvas id="marquee" width="1400" height="560" style="width:700px;height:280px"></canvas>
+    <button class="btn" onclick="download('marquee', 'promo_marquee_1400x560.png')">↓ 다운로드</button>
+  </div>
+
+  <div class="note">
+    다운로드 후 <code>Chrome Web Store 개발자 대시보드</code> →<br>
+    해당 확장 → <strong>스토어 등록정보</strong> → <strong>홍보 이미지</strong>에 업로드하세요.
+  </div>
+
+  <script>
+    // ── Color tokens ────────────────────────────────────────────
+    const C = {
+      bg1: '#6366F1',
+      bg2: '#8B5CF6',
+      bg3: '#312E81',
+      white: 'rgba(255,255,255,0.95)',
+      white2: 'rgba(255,255,255,0.55)',
+      white3: 'rgba(255,255,255,0.18)',
+      white4: 'rgba(255,255,255,0.08)',
+    };
+
+    // ── Badge renderer ───────────────────────────────────────────
+    function badge(ctx, x, y, label, w, h) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#fff';
+      roundRect(ctx, x, y, w, h, h / 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${h * 0.58}px -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+      ctx.restore();
+    }
+
+    // ── Rounded rect path helper ─────────────────────────────────
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h);
+      ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+    }
+
+    // ── Draw icon (same design as extension icon) ─────────────────
+    function drawAppIcon(ctx, x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      const r = s * 0.18;
+      const grad = ctx.createLinearGradient(0, 0, s, s);
+      grad.addColorStop(0, 'rgba(255,255,255,0.35)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.1)');
+      roundRect(ctx, 0, 0, s, s, r);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, 0, 0, s, s, r);
+      ctx.stroke();
+
+      // arrows
+      const lw = s * 0.065;
+      ctx.strokeStyle = C.white;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const cx = s / 2;
+      // up arrow
+      ctx.beginPath();
+      ctx.moveTo(cx - s*0.18, cx + s*0.05);
+      ctx.lineTo(cx - s*0.18, cx - s*0.22);
+      ctx.lineTo(cx + s*0.05, cx - s*0.22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - s*0.18 + s*0.17, cx - s*0.22 - s*0.14);
+      ctx.lineTo(cx + s*0.05, cx - s*0.22);
+      ctx.lineTo(cx - s*0.18 + s*0.17, cx - s*0.22 + s*0.14);
+      ctx.stroke();
+      // down arrow
+      ctx.beginPath();
+      ctx.moveTo(cx + s*0.18, cx - s*0.05);
+      ctx.lineTo(cx + s*0.18, cx + s*0.22);
+      ctx.lineTo(cx - s*0.05, cx + s*0.22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + s*0.18 - s*0.17, cx + s*0.22 + s*0.14);
+      ctx.lineTo(cx - s*0.05, cx + s*0.22);
+      ctx.lineTo(cx + s*0.18 - s*0.17, cx + s*0.22 - s*0.14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ── Format arrow row ─────────────────────────────────────────
+    function drawFormatRow(ctx, cx, y, s, formats, arrowColor) {
+      const fw = s * 1.6;
+      const fh = s * 0.55;
+      const gap = s * 0.4;
+      const total = formats.length * fw + (formats.length - 1) * gap;
+      let x = cx - total / 2;
+      formats.forEach((fmt, i) => {
+        badge(ctx, x, y - fh / 2, fmt, fw, fh);
+        if (i < formats.length - 1) {
+          // arrow
+          const ax = x + fw + gap * 0.18;
+          const aw = gap * 0.64;
+          const ay = y;
+          ctx.save();
+          ctx.strokeStyle = arrowColor;
+          ctx.lineWidth = s * 0.07;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax + aw, ay);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ax + aw - s * 0.18, ay - s * 0.13);
+          ctx.lineTo(ax + aw, ay);
+          ctx.lineTo(ax + aw - s * 0.18, ay + s * 0.13);
+          ctx.stroke();
+          ctx.restore();
+        }
+        x += fw + gap;
+      });
+    }
+
+    // ── BG gradient ──────────────────────────────────────────────
+    function fillBG(ctx, w, h) {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0,   '#4338CA');
+      grad.addColorStop(0.5, '#6366F1');
+      grad.addColorStop(1,   '#7C3AED');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // subtle circle blobs
+      [[w*0.85, h*0.15, w*0.32], [w*0.1, h*0.8, w*0.28]].forEach(([bx,by,br]) => {
+        const blob = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+        blob.addColorStop(0, 'rgba(255,255,255,0.07)');
+        blob.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = blob;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI*2);
+        ctx.fill();
+      });
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // SMALL TILE  440 × 280
+    // ════════════════════════════════════════════════════════════
+    function drawSmall() {
+      const c = document.getElementById('small');
+      const ctx = c.getContext('2d');
+      const W = 440, H = 280;
+      fillBG(ctx, W, H);
+
+      // App icon
+      drawAppIcon(ctx, W*0.06, H*0.5 - 38, 76);
+
+      // Title
+      ctx.fillStyle = C.white;
+      ctx.font = 'bold 28px -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Image Format', W*0.06 + 76 + 18, H*0.5 - 10);
+      ctx.fillText('Converter', W*0.06 + 76 + 18, H*0.5 + 22);
+
+      // Tagline
+      ctx.fillStyle = C.white2;
+      ctx.font = '14px -apple-system, sans-serif';
+      ctx.fillText('No uploads · 100% Private · 5 Formats', W*0.06 + 76 + 18, H*0.5 + 48);
+
+      // Format badges row
+      drawFormatRow(ctx, W/2, H*0.82, 14, ['PNG','ICO','SVG','JPG','WebP'], 'rgba(255,255,255,0.6)');
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // LARGE TILE  920 × 680
+    // ════════════════════════════════════════════════════════════
+    function drawLarge() {
+      const c = document.getElementById('large');
+      const ctx = c.getContext('2d');
+      const W = 920, H = 680;
+      fillBG(ctx, W, H);
+
+      // App icon (centered top)
+      const iconS = 110;
+      drawAppIcon(ctx, W/2 - iconS/2, H*0.08, iconS);
+
+      // Title
+      ctx.fillStyle = C.white;
+      ctx.font = 'bold 52px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Image Format Converter', W/2, H*0.08 + iconS + 52);
+
+      // Tagline
+      ctx.fillStyle = C.white2;
+      ctx.font = '22px -apple-system, sans-serif';
+      ctx.fillText('Convert PNG · ICO · SVG · JPG · WebP — right in your browser', W/2, H*0.08 + iconS + 90);
+
+      // Feature pills
+      const features = [
+        '🔒  No Uploads',
+        '⚡  Batch Convert',
+        '📐  Image Resizer',
+        '🎯  Multi-size ICO',
+        '🗜️  Quality Control',
+        '📦  ZIP Export',
+      ];
+      const pill = { w: 240, h: 52, r: 26, gap: 20 };
+      const cols = 3;
+      const rowCount = Math.ceil(features.length / cols);
+      const totalW = cols * pill.w + (cols-1) * pill.gap;
+      const totalH = rowCount * pill.h + (rowCount-1) * pill.gap;
+      const startX = W/2 - totalW/2;
+      const startY = H*0.52 - totalH/2;
+
+      ctx.font = 'bold 16px -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+
+      features.forEach((txt, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const px = startX + col * (pill.w + pill.gap);
+        const py = startY + row * (pill.h + pill.gap);
+
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = '#fff';
+        roundRect(ctx, px, py, pill.w, pill.h, pill.r);
+        ctx.fill();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.2;
+        roundRect(ctx, px, py, pill.w, pill.h, pill.r);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = C.white;
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, px + pill.w/2, py + pill.h/2 + 1);
+        ctx.restore();
+      });
+
+      // Format row at bottom
+      drawFormatRow(ctx, W/2, H*0.88, 18, ['PNG','ICO','SVG','JPG','WebP'], 'rgba(255,255,255,0.55)');
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // MARQUEE TILE  1400 × 560
+    // ════════════════════════════════════════════════════════════
+    function drawMarquee() {
+      const c = document.getElementById('marquee');
+      const ctx = c.getContext('2d');
+      const W = 1400, H = 560;
+      fillBG(ctx, W, H);
+
+      // Left: Icon
+      const iconS = 140;
+      drawAppIcon(ctx, W*0.07, H/2 - iconS/2, iconS);
+
+      // Center: Title + tagline
+      const tx = W*0.07 + iconS + 40;
+      ctx.fillStyle = C.white;
+      ctx.font = 'bold 58px -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Image Format Converter', tx, H/2 - 18);
+
+      ctx.fillStyle = C.white2;
+      ctx.font = '24px -apple-system, sans-serif';
+      ctx.fillText('Convert PNG · ICO · SVG · JPG · WebP  |  No uploads · 100% Private', tx, H/2 + 26);
+
+      // Feature row
+      const fts = ['Batch Convert', 'Multi-size ICO', 'Image Resizer', 'ZIP Export', 'Quality Slider'];
+      const fw = 190, fh = 44, fgap = 14;
+      const totalF = fts.length * fw + (fts.length-1) * fgap;
+      let fx = tx;
+      const fy = H/2 + 62;
+
+      ctx.font = 'bold 14px -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+      fts.forEach(txt => {
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = '#fff';
+        roundRect(ctx, fx, fy, fw, fh, fh/2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = C.white;
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, fx + fw/2, fy + fh/2 + 1);
+        ctx.restore();
+        fx += fw + fgap;
+      });
+
+      // Right: Format badges vertical stack
+      const bx = W * 0.87;
+      const bFormats = ['PNG','ICO','SVG','JPG','WebP'];
+      const bw = 90, bh = 36, bgap = 10;
+      const totalBH = bFormats.length * bh + (bFormats.length-1) * bgap;
+      let by = H/2 - totalBH/2;
+      bFormats.forEach(fmt => {
+        badge(ctx, bx - bw/2, by, fmt, bw, bh);
+        by += bh + bgap;
+      });
+    }
+
+    // ── Run all ──────────────────────────────────────────────────
+    drawSmall();
+    drawLarge();
+    drawMarquee();
+
+    // ── Download helper ──────────────────────────────────────────
+    function download(id, filename) {
+      const c = document.getElementById(id);
+      c.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 400);
+      }, 'image/png');
+    }
+  </script>
+</body>
+</html>

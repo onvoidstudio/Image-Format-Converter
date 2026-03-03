@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Format Converter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <header>
+      <svg class="header-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="24" height="24" rx="6" fill="url(#grad)"/>
+        <path d="M7 9l3-3 3 3" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M10 6v7" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M17 15l-3 3-3-3" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 18v-7" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+        <defs>
+          <linearGradient id="grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#6366F1"/>
+            <stop offset="1" stop-color="#8B5CF6"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <h1>Image Converter</h1>
+    </header>
+
+    <!-- Drop Zone -->
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-zone__body">
+        <svg class="drop-zone__icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 8v16M12 16l8-8 8 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 28h24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M8 34h24" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+        </svg>
+        <p class="drop-zone__text">이미지를 드롭하거나 <span class="link">클릭해서 선택</span></p>
+        <p class="drop-zone__hint">PNG · ICO · SVG · JPG · WebP</p>
+        <p class="drop-zone__filename" id="dropFilename"></p>
+      </div>
+      <input type="file" id="fileInput" accept=".png,.ico,.svg,.jpg,.jpeg,.webp" multiple hidden>
+    </div>
+
+    <!-- File List (batch mode) -->
+    <div class="file-list" id="fileList">
+      <div class="file-list-header">
+        <span id="fileCount"></span>
+        <button class="clear-btn" id="clearAllBtn">모두 지우기</button>
+      </div>
+      <div id="fileListItems"></div>
+    </div>
+
+    <!-- Format Selectors -->
+    <div class="format-row" id="formatRow">
+      <div class="format-group" id="fromGroup">
+        <label for="fromFormat">변환 전</label>
+        <div class="select-wrapper">
+          <select id="fromFormat">
+            <option value="png">PNG</option>
+            <option value="ico">ICO</option>
+            <option value="svg">SVG</option>
+            <option value="jpg">JPG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="swap-btn" id="swapBtn" title="포맷 교체">
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18">
+          <path d="M3 7h14M13 3l4 4-4 4M17 13H3M7 9l-4 4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="format-group">
+        <label for="toFormat">변환 후</label>
+        <div class="select-wrapper">
+          <select id="toFormat">
+            <option value="ico">ICO</option>
+            <option value="png">PNG</option>
+            <option value="svg">SVG</option>
+            <option value="jpg">JPG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- ICO Options -->
+    <div class="options-panel" id="icoOptions">
+      <div class="options-title">ICO 포함 크기 (px)</div>
+      <div class="checkbox-group" id="icoSizes">
+        <label><input type="checkbox" value="16" checked><span>16</span></label>
+        <label><input type="checkbox" value="32" checked><span>32</span></label>
+        <label><input type="checkbox" value="48" checked><span>48</span></label>
+        <label><input type="checkbox" value="64" checked><span>64</span></label>
+        <label><input type="checkbox" value="128" checked><span>128</span></label>
+        <label><input type="checkbox" value="256"><span>256</span></label>
+      </div>
+      <div class="ico-extra">
+        <span class="ico-hint">ICO는 선택한 모든 크기가 하나의 파일에 내장됩니다</span>
+        <button class="png-zip-btn" id="pngZipBtn">PNG 크기별 ZIP ↓</button>
+      </div>
+    </div>
+
+    <!-- Quality Options (JPG / WebP) -->
+    <div class="options-panel" id="qualityOptions">
+      <div class="options-title" id="qualityTitle">품질</div>
+      <div class="quality-row">
+        <input type="range" id="jpgQuality" min="1" max="100" value="92">
+        <span class="quality-badge" id="qualityValue">92%</span>
+      </div>
+    </div>
+
+    <!-- Resize Options (single-file only) -->
+    <div class="options-panel resize-panel" id="resizePanel">
+      <div class="resize-header">
+        <span class="options-title">리사이즈</span>
+        <label class="resize-switch">
+          <input type="checkbox" id="resizeEnabled">
+          <span class="switch-track"></span>
+          <span class="switch-text" id="switchText">꺼짐</span>
+        </label>
+      </div>
+      <div class="resize-body" id="resizeBody">
+        <div class="resize-dims">
+          <span class="dim-label">W</span>
+          <input type="number" id="resizeW" class="dim-input" min="1" max="8192" placeholder="—">
+          <button class="lock-btn" id="lockAspect" title="비율 고정">
+            <!-- locked icon -->
+            <svg class="icon-locked" viewBox="0 0 16 16" fill="none" width="13" height="13">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <!-- unlocked icon -->
+            <svg class="icon-unlocked" viewBox="0 0 16 16" fill="none" width="13" height="13">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <span class="dim-label">H</span>
+          <input type="number" id="resizeH" class="dim-input" min="1" max="8192" placeholder="—">
+          <span class="dim-unit">px</span>
+        </div>
+        <div class="preset-row">
+          <button class="preset-btn" data-scale="0.5">50%</button>
+          <button class="preset-btn" data-scale="0.75">75%</button>
+          <button class="preset-btn" data-scale="1">원본</button>
+          <button class="preset-btn" data-scale="2">2×</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="preview-row" id="previewRow">
+      <div class="preview-box">
+        <div class="preview-label">원본</div>
+        <div class="preview-canvas-wrap">
+          <img id="inputPreview" alt="원본 미리보기">
+        </div>
+        <div class="preview-info" id="inputInfo"></div>
+      </div>
+      <div class="preview-arrow">
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+          <path d="M4 10h12M12 6l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="preview-box">
+        <div class="preview-label">변환 후</div>
+        <div class="preview-canvas-wrap">
+          <canvas id="outputPreview"></canvas>
+        </div>
+        <div class="preview-info" id="outputInfo"></div>
+      </div>
+    </div>
+
+    <!-- Convert Button -->
+    <button class="convert-btn" id="convertBtn" disabled>
+      Convert &amp; Download
+    </button>
+
+    <!-- Status -->
+    <div class="status" id="status">파일을 선택하면 변환할 수 있습니다</div>
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

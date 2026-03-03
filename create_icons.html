@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>아이콘 생성기 — Image Converter</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f3ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px;
+      box-sizing: border-box;
+    }
+    h1 { color: #4f46e5; margin-bottom: 8px; font-size: 22px; }
+    p  { color: #64748b; margin-bottom: 28px; font-size: 14px; }
+
+    .icons-row {
+      display: flex;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .icon-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-item span {
+      font-size: 12px;
+      color: #7c3aed;
+      font-weight: 600;
+    }
+    canvas { display: block; image-rendering: pixelated; }
+
+    .btn {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+      border: none;
+      padding: 12px 32px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(99,102,241,0.4);
+      transition: opacity 0.15s;
+      margin-bottom: 16px;
+    }
+    .btn:hover { opacity: 0.88; }
+
+    .note {
+      max-width: 480px;
+      text-align: center;
+      background: #eef2ff;
+      border: 1.5px solid #c7d2fe;
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: #4338ca;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    code {
+      background: #ddd6fe;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎨 확장 아이콘 생성기</h1>
+  <p>아래 버튼을 클릭해 4개의 PNG 아이콘을 생성 및 다운로드하세요.</p>
+
+  <div class="icons-row" id="iconRow"></div>
+
+  <button class="btn" id="downloadAllBtn">📥 아이콘 4개 모두 다운로드</button>
+
+  <div class="note">
+    다운로드된 파일을 <code>icons/</code> 폴더에 저장하세요:<br>
+    <code>icon16.png</code> &nbsp;·&nbsp;
+    <code>icon32.png</code> &nbsp;·&nbsp;
+    <code>icon48.png</code> &nbsp;·&nbsp;
+    <code>icon128.png</code>
+  </div>
+
+  <script>
+    const SIZES = [16, 32, 48, 128];
+
+    // ── Draw icon on canvas ──────────────────────────────────
+    function drawIcon(canvas) {
+      const s   = canvas.width;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, s, s);
+
+      // Rounded-rect background
+      const r    = s * 0.18;
+      const grad = ctx.createLinearGradient(0, 0, s, s);
+      grad.addColorStop(0, '#6366F1');
+      grad.addColorStop(1, '#8B5CF6');
+
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.lineTo(s - r, 0);
+      ctx.arcTo(s, 0, s, r, r);
+      ctx.lineTo(s, s - r);
+      ctx.arcTo(s, s, s - r, s, r);
+      ctx.lineTo(r, s);
+      ctx.arcTo(0, s, 0, s - r, r);
+      ctx.lineTo(0, r);
+      ctx.arcTo(0, 0, r, 0, r);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Icon content
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.fillStyle   = 'rgba(255,255,255,0.95)';
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+
+      if (s <= 16) {
+        // ── Tiny: simple ⇅ arrows ──
+        ctx.lineWidth = 1.4;
+        const cx = s / 2, cy = s / 2;
+        const aw = s * 0.28, ah = s * 0.26;
+
+        // Up arrow
+        ctx.beginPath();
+        ctx.moveTo(cx - aw, cy - ah * 0.15);
+        ctx.lineTo(cx - aw, cy - ah);
+        ctx.lineTo(cx,      cy - ah);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - aw * 0.35, cy - ah * 0.6);
+        ctx.lineTo(cx,      cy - ah);
+        ctx.lineTo(cx - aw * 0.35, cy - ah * 1.45);
+        ctx.stroke();
+
+        // Down arrow
+        ctx.beginPath();
+        ctx.moveTo(cx + aw, cy + ah * 0.15);
+        ctx.lineTo(cx + aw, cy + ah);
+        ctx.lineTo(cx,      cy + ah);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx + aw * 0.35, cy + ah * 0.6);
+        ctx.lineTo(cx,      cy + ah);
+        ctx.lineTo(cx + aw * 0.35, cy + ah * 1.45);
+        ctx.stroke();
+      } else {
+        // ── Larger: two image frames + arrows ──
+        const lw = s <= 32 ? 1.4 : (s <= 48 ? 1.8 : 3.5);
+        ctx.lineWidth = lw;
+
+        const pad    = s * 0.13;
+        const fw     = s * 0.26;
+        const fh     = s * 0.30;
+        const cy     = s * 0.45;
+        const ly     = cy - fh / 2;
+
+        // Left frame
+        const lx = pad;
+        ctx.strokeRect(lx, ly, fw, fh);
+        // Sun circle
+        const sunR = fw * 0.12;
+        ctx.beginPath();
+        ctx.arc(lx + fw * 0.28, ly + fh * 0.3, sunR, 0, Math.PI * 2);
+        ctx.stroke();
+        // Mountain
+        ctx.beginPath();
+        ctx.moveTo(lx + fw * 0.1,  ly + fh * 0.88);
+        ctx.lineTo(lx + fw * 0.38, ly + fh * 0.5);
+        ctx.lineTo(lx + fw * 0.58, ly + fh * 0.7);
+        ctx.lineTo(lx + fw * 0.76, ly + fh * 0.5);
+        ctx.lineTo(lx + fw * 0.9,  ly + fh * 0.88);
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Right frame
+        const rx = s - pad - fw;
+        ctx.strokeRect(rx, ly, fw, fh);
+        ctx.beginPath();
+        ctx.arc(rx + fw * 0.28, ly + fh * 0.3, sunR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(rx + fw * 0.1,  ly + fh * 0.88);
+        ctx.lineTo(rx + fw * 0.35, ly + fh * 0.45);
+        ctx.lineTo(rx + fw * 0.6,  ly + fh * 0.68);
+        ctx.lineTo(rx + fw * 0.8,  ly + fh * 0.48);
+        ctx.lineTo(rx + fw * 0.9,  ly + fh * 0.88);
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Arrows between frames
+        const ax1  = lx + fw + s * 0.04;
+        const ax2  = rx - s * 0.04;
+        const aLen = ax2 - ax1;
+        const ay1  = cy - s * 0.07;
+        const ay2  = cy + s * 0.09;
+        const tip  = s * 0.1;
+
+        // Right arrow (top)
+        ctx.beginPath();
+        ctx.moveTo(ax1, ay1);
+        ctx.lineTo(ax2 - tip * 0.3, ay1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax2 - tip, ay1 - tip * 0.7);
+        ctx.lineTo(ax2,       ay1);
+        ctx.lineTo(ax2 - tip, ay1 + tip * 0.7);
+        ctx.stroke();
+
+        // Left arrow (bottom)
+        ctx.beginPath();
+        ctx.moveTo(ax2, ay2);
+        ctx.lineTo(ax1 + tip * 0.3, ay2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax1 + tip, ay2 - tip * 0.7);
+        ctx.lineTo(ax1,       ay2);
+        ctx.lineTo(ax1 + tip, ay2 + tip * 0.7);
+        ctx.stroke();
+
+        // Format labels (only for 48+ to keep legible)
+        if (s >= 48) {
+          const fontSize = s <= 48 ? 5 : 9;
+          ctx.font        = `bold ${fontSize}px sans-serif`;
+          ctx.textAlign   = 'center';
+          ctx.globalAlpha = 0.75;
+          ctx.fillText('IMG', lx + fw / 2, ly + fh + fontSize + 2);
+          ctx.fillText('ICO', rx + fw / 2, ly + fh + fontSize + 2);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // ── Build canvases ──────────────────────────────────────
+    const canvases = {};
+    const row      = document.getElementById('iconRow');
+
+    SIZES.forEach(sz => {
+      const c    = document.createElement('canvas');
+      c.width    = sz;
+      c.height   = sz;
+      // Display at 2× for visibility
+      const disp = Math.max(sz, 64);
+      c.style.width  = disp + 'px';
+      c.style.height = disp + 'px';
+      drawIcon(c);
+      canvases[sz] = c;
+
+      const item = document.createElement('div');
+      item.className = 'icon-item';
+      item.appendChild(c);
+      const label = document.createElement('span');
+      label.textContent = sz + ' × ' + sz;
+      item.appendChild(label);
+      row.appendChild(item);
+    });
+
+    // ── Download helpers ────────────────────────────────────
+    function downloadCanvas(canvas, filename) {
+      return new Promise(resolve => {
+        canvas.toBlob(blob => {
+          const url = URL.createObjectURL(blob);
+          const a   = document.createElement('a');
+          a.href     = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => { URL.revokeObjectURL(url); resolve(); }, 300);
+        }, 'image/png');
+      });
+    }
+
+    document.getElementById('downloadAllBtn').addEventListener('click', async () => {
+      for (const sz of SIZES) {
+        await downloadCanvas(canvases[sz], `icon${sz}.png`);
+        // Small delay between downloads to avoid browser blocking
+        await new Promise(r => setTimeout(r, 200));
+      }
+    });
+  </script>
+</body>
+</html>
